@@ -174,6 +174,21 @@ class DetectConfig(_Section):
     # detection and the per-transmission Telegram message are still kept: a
     # demotion hides nothing. Matched on normalized text like watchwords.
     out_of_area_phrases: list[str] = ["victoria coast guard", "victoria traffic"]
+    # Transmissions saying the vessel has nobody aboard never rate above WATCH.
+    # The Coast Guard broadcasts "unmanned and adrift" kayaks and boats as
+    # pan-pans and repeats them every ~15 minutes, so each repeat rang the
+    # phone. Same cap as out_of_area_phrases: visible, logged, never dropped
+    # (docs/decisions.md D38). [] turns the rule off.
+    unmanned_phrases: list[str] = [
+        "unmanned",
+        "no persons on board",
+        "no person on board",
+        "no one on board",
+        "nobody on board",
+        "no persons aboard",
+        "no one aboard",
+        "nobody aboard",
+    ]
     # Strict urgent gate (docs/decisions.md D35): while the system is being
     # troubleshot, CRITICAL/URGENT rings only for a Coast Guard mayday or
     # pan-pan that also names a place inside the response zone. Everything

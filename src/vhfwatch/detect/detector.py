@@ -20,6 +20,10 @@ false positives beats maximum recall; a missed detection has other paths):
   Coast Guard" is too far for the fire boat to answer, so it cannot ring the
   phone. Like the LLM demotion it stays visible, never dropped; it only ever
   lowers severity.
+- **Unmanned vessels cap at WATCH (D38).** "Unmanned and adrift kayak" is
+  a Coast Guard pan-pan, rebroadcast every ~15 minutes, with nobody to
+  rescue. Same cap as out-of-area, and such a transmission can never
+  complete (escalate) a held pan-pan in the strict window below.
 - **Strict urgent gate (D35, opt-in via `strict_urgent`).** CRITICAL/URGENT
   survives only when an exact mayday/pan-pan watchword, a Coast Guard speaker
   phrase and an in-territory place name are ALL in the transcript. Anything
@@ -55,6 +59,16 @@ _RANK = {
 
 def _max_severity(a: Severity, b: Severity) -> Severity:
     return a if _RANK[a] >= _RANK[b] else b
+
+
+def _first_phrase(text: str, phrases: list[str]) -> str | None:
+    """The first of `phrases` in `text`, word-bounded (same padding as the
+    watchword exact pass)."""
+    padded = f" {normalize(text)} "
+    for phrase in phrases:
+        if phrase and f" {phrase} " in padded:
+            return phrase
+    return None
 
 
 def _tier1_severity(hits: list[WatchwordHit]) -> Severity:
@@ -95,6 +109,7 @@ class Detector:
         self._matcher = matcher
         self._classifier = classifier
         self._out_of_area = [normalize(p) for p in cfg.out_of_area_phrases]
+        self._unmanned = [normalize(p) for p in cfg.unmanned_phrases]
         self._call_terms = {normalize(t) for t in cfg.urgent_call_terms}
         self._speakers = [normalize(p) for p in cfg.urgent_speaker_phrases]
         self._window = timedelta(seconds=cfg.strict_window_s)
@@ -135,13 +150,10 @@ class Detector:
         return max(self._anchors, key=lambda a: _RANK[a.severity])
 
     def _out_of_area_phrase(self, text: str) -> str | None:
-        """The first configured out-of-area phrase in `text`, word-bounded
-        (same padding as the watchword exact pass)."""
-        padded = f" {normalize(text)} "
-        for phrase in self._out_of_area:
-            if phrase and f" {phrase} " in padded:
-                return phrase
-        return None
+        return _first_phrase(text, self._out_of_area)
+
+    def _unmanned_phrase(self, text: str) -> str | None:
+        return _first_phrase(text, self._unmanned)
 
     async def detect(
         self, transcript: Transcript, context: list[str] | None = None
@@ -175,6 +187,16 @@ class Detector:
             )
             severity = Severity.WATCH
 
+        unmanned = self._unmanned_phrase(transcript.text)
+        if unmanned is not None and _RANK[severity] > _RANK[Severity.WATCH]:
+            logger.info(
+                "detection.demoted_unmanned",
+                transmission_id=transcript.transmission_id,
+                phrase=unmanned,
+                from_severity=severity.value,
+            )
+            severity = Severity.WATCH
+
         escalation: _Anchor | None = None
         if self._cfg.strict_urgent:
             self._anchors = [a for a in self._anchors if now - a.at <= self._window]
@@ -204,6 +226,17 @@ class Detector:
                             )
                         )
                     severity = Severity.WATCH
+            if unmanned is not None and self._anchors:
+                # The held pan-pan turned out to be about an unmanned vessel:
+                # this body is what the opener was announcing. Let it go
+                # rather than wait for a later in-zone place to ring it.
+                logger.info(
+                    "detection.anchor_dropped_unmanned",
+                    transmission_id=transcript.transmission_id,
+                    phrase=unmanned,
+                    anchors=[a.transmission_id for a in self._anchors],
+                )
+                self._anchors = []
             escalation = self._anchor_to_escalate(transcript.text)
 
         matched_terms = [h.term for h in hits]

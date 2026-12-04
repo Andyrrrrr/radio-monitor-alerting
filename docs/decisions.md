@@ -1396,3 +1396,40 @@ from `[web] base_url` (`https://vhfwatch.tail89b577.ts.net`), and a set value is
 config load, so a bad one stops startup instead of the first alert. A new test runs the real
 signing and encryption with only the HTTP POST faked; it fails on the old value. The rule
 went into docs/conventions.md §12.
+
+## D38 — A vessel reported unmanned never rings
+
+**Decided 2026-12-04**, at the operator's request, after one night of repeated urgent alerts
+for an unmanned vessel in the territory.
+
+**Why.** The Coast Guard broadcasts "received a report of an unmanned and adrift kayak in the
+vicinity of Deer Harbor" as a pan-pan and repeats it every ~15 minutes, so the strict gate
+(D35) rang on every repeat. There is no one aboard for the fire boat to rescue.
+
+**The rule** (`[detect] unmanned_phrases`). A transcript containing one of these phrases, as
+whole words (default "unmanned", "no persons on board", "no person on board", "no one on
+board", "nobody on board", "no persons aboard", "no one aboard", "nobody aboard"), is capped
+at WATCH: on the console and in the silent Telegram stream, never ringing. Logged as
+`detection.demoted_unmanned`. It runs before the strict gate. Under the gate, such a
+transcript also releases any held pan-pan (`detection.anchor_dropped_unmanned`), because in
+practice it is the body of that very opener; otherwise a later Coast Guard transmission
+naming an in-zone place inside the window would still ring it. It is in the code default,
+so a host picks it up without editing its config.toml. `[]` turns it off.
+
+**Measured (replay, Tier 1 only, strict gate with `urgent_speaker_phrases = []`, 960
+transcripts, Sep 7 to Nov 21).** 16 rings before, **7** after. All 9 removed are unmanned or
+"no persons on board" broadcasts: a 24-foot vessel adrift near the Swinomish Channel (3
+repeats, 10-30), a blue double kayak off South Beach (3, 11-07), an orange kayak off Deer
+Harbor (3, 11-12). All 7 kept are real: a green flare, a disabled sailboat, a kite surfer in
+distress, a sailboat on fire. No replay over the nights after Nov 21, which were not copied
+off the station.
+
+**Cost, stated plainly.** An unmanned boat or kayak can mean someone is in the water. Those
+calls no longer ring; they stay in the silent stream for anyone who looks. It acts only on
+what is said: a broadcast that never says "unmanned" (e.g. "disabled sailing vessel, beset by
+weather") still rings, and a Whisper misspelling of "unmanned" is not caught. A real distress
+call in the same transmission as the word "unmanned" would also be held, which the data has
+never shown.
+
+**Revisit when** the team wants person-in-water risk to ring (an exception such as "person in
+the water" overriding the cap), or the log shows a missed misspelling worth adding.
