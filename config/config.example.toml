@@ -131,6 +131,15 @@ fuzzy_ignore_phrases  = ["around", "go down", "boat in the water"]
 # Ch 16 traffic. A call from the US Coast Guard that merely mentions "Victoria
 # Coast Guard" is demoted too (known gap; revisit with place-name tagging).
 out_of_area_phrases   = ["victoria coast guard", "victoria traffic"]
+# Transmissions saying nobody is aboard never rate above WATCH (console and the silent
+# Telegram stream, no phone ring), and never complete a held pan-pan in the strict
+# window below. The Coast Guard broadcasts "unmanned and adrift" kayaks and boats as
+# pan-pans and repeats them every ~15 minutes (docs/decisions.md D38). Whole words on
+# lowercase text with punctuation removed. [] turns this off. The code has the same
+# default, so a host gets it without editing its config.toml.
+unmanned_phrases      = ["unmanned", "no persons on board", "no person on board",
+                         "no one on board", "nobody on board", "no persons aboard",
+                         "no one aboard", "nobody aboard"]
 # STRICT URGENT GATE (docs/decisions.md D35). While the system is being tuned, a
 # CRITICAL/URGENT alert (the ones that ring the phone) needs a Coast Guard mayday or
 # pan-pan (exact watchword + a Coast Guard speaker phrase) AND an in-territory place

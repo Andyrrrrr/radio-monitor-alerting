@@ -490,3 +490,70 @@ def test_victoria_still_blocks_when_anyone_may_qualify() -> None:
     feed(detector, "Pan-pan, pan-pan, pan-pan, this is Victoria traffic")
     clock.advance(30)
     assert feed(detector, "vessel near Orcas Island") is None
+
+
+# -- unmanned vessels cap at WATCH (D38) ----------------------------------------
+
+UNMANNED_BODY = (
+    "Coast Guard received a report of an unmanned and adrift orange kayak in the "
+    "vicinity of the west side of Deer Harbor. Any vessels in the area able to "
+    "assist are requested to contact this unit. Break."
+)
+
+
+def test_an_unmanned_pan_pan_is_capped_at_watch_but_still_recorded() -> None:
+    d = run_detect(
+        "Pan-pan, pan-pan, pan-pan, this is United States Coast Guard, "
+        + UNMANNED_BODY,
+        make_assessment(severity="urgent", confidence=0.9),
+    )
+    assert d is not None  # demoted, never dropped
+    assert d.severity is Severity.WATCH
+
+
+def test_no_persons_on_board_is_capped_too() -> None:
+    d = run_detect(
+        "Pan-pan, pan-pan, pan-pan, Coast Guard receives a report of a 24-foot "
+        "vessel with no persons on board, adrift near the Swinomish Channel.",
+        None,
+    )
+    assert d is not None and d.severity is Severity.WATCH
+
+
+def test_persons_on_board_with_a_number_is_not_unmanned() -> None:
+    d = run_detect(
+        "Pan-pan, pan-pan, pan-pan, this is Serenity, three persons on board, "
+        "aground off Lummi Island",
+        None,
+    )
+    assert d is not None and d.severity is Severity.URGENT
+
+
+def test_empty_unmanned_list_turns_the_rule_off() -> None:
+    d = run_detect(
+        "Pan-pan, pan-pan, pan-pan, unmanned kayak adrift",
+        None,
+        DetectConfig(unmanned_phrases=[]),
+    )
+    assert d is not None and d.severity is Severity.URGENT
+
+
+def test_an_unmanned_body_never_completes_the_window() -> None:
+    # The real shape: opener held for its place, body gives place + "unmanned".
+    detector, clock = make_window_detector(speakers=[])
+    first = feed(detector, OPENER)
+    assert first is not None and first.severity is Severity.WATCH
+    clock.advance(30)
+    second = feed(detector, UNMANNED_BODY)
+    assert second is None or second.severity is Severity.WATCH
+
+
+def test_an_unmanned_body_releases_the_held_pan_pan() -> None:
+    # Once the opener is explained as unmanned, a later in-zone place inside
+    # the window must not ring it either.
+    detector, clock = make_window_detector()
+    feed(detector, OPENER)
+    clock.advance(30)
+    feed(detector, "United States Coast Guard, " + UNMANNED_BODY)
+    clock.advance(30)
+    assert feed(detector, CONTINUATION) is None
