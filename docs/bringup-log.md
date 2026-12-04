@@ -1547,6 +1547,25 @@ Telegram message delivered on the first attempt, no stalls or errors.
   the wifi card name (Device Manager), and a borrowed monitor and keyboard. Plan is
   Ubuntu Server 24.04 then deploy/README.md. Pipeline stopped for the day.
 
+### 2026-12-04, unmanned-vessel cap (D38) deployed to the station host
+
+Merged PR 21, then fast-forwarded the host's `/opt/vhfwatch` from `a3c62c3` to `8d3b4ac`.
+Git ran as `sudo -u vhfwatch`. Working tree clean before (untracked `.cache/`, config
+backups, install logs only). Ran `pip install -e ".[linux]"` (no new dependency; no-op).
+Restarted `vhfwatch-pipeline`: one PID, `audio.capture_started` on `USB Audio CODEC`,
+`use_channel=0`, and "started" reached Telegram on the first try.
+
+**No config change on the host.** The `unmanned_phrases` list is in the code default;
+loading the host's `config/config.toml` shows `strict_urgent: True` and the full eight-phrase
+list. Not yet seen on live traffic: the first unmanned broadcast should log
+`detection.demoted_unmanned` and rate WATCH.
+
+**Getting in:** the login is a personal admin account, not `vhfwatch` and not the laptop's
+user name, with this laptop's `vhfwatch_ed25519` key. Plain `git` as that account fails with
+"dubious ownership"; run it as `sudo -u vhfwatch`, as the update steps say.
+
+---
+
 ### 2026-11-21, the Marine 1 page turned on at the station host (D36)
 
 Merged PR 9 (previous bring-up entry) and PR 10 (the page), then fast-forwarded the host's
